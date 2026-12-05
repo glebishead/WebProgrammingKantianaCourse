@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket Chat - ЛР8</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        #chat-container {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        #messages {
+            height: 400px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            padding: 10px;
+            margin-bottom: 20px;
+            background: #fafafa;
+        }
+        .message {
+            margin: 10px 0;
+            padding: 10px;
+            background: #e3f2fd;
+            border-radius: 5px;
+        }
+        .message .username {
+            font-weight: bold;
+            color: #1976d2;
+        }
+        .message .time {
+            font-size: 0.8em;
+            color: #666;
+        }
+        #input-container {
+            display: flex;
+            gap: 10px;
+        }
+        input, button {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        input { flex: 1; }
+        button {
+            background: #1976d2;
+            color: white;
+            cursor: pointer;
+            border: none;
+        }
+        button:hover { background: #1565c0; }
+        #status {
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+        }
+        .connected { background: #c8e6c9; color: #2e7d32; }
+        .disconnected { background: #ffcdd2; color: #c62828; }
+        .connecting { background: #fff9c4; color: #f57f17; }
+    </style>
+</head>
+<body>
+    <div id="chat-container">
+        <h1>WebSocket Chat - Лабораторная работа №8</h1>
+        <div id="status" class="connecting">Подключение...</div>
+        <div id="messages"></div>
+        <div id="input-container">
+            <input type="text" id="username" placeholder="Ваше имя" value="Глеб">
+            <input type="text" id="message" placeholder="Введите сообщение...">
+            <button onclick="sendMessage()">Отправить</button>
+        </div>
+    </div>
+
+    <script>
+        let ws;
+        let reconnectAttempts = 0;
+        const MAX_RECONNECT_ATTEMPTS = 5;
+        const messagesDiv = document.getElementById('messages');
+        const statusDiv = document.getElementById('status');
+        const usernameInput = document.getElementById('username');
+        const messageInput = document.getElementById('message');
+
+        function setStatus(text, className) {
+            statusDiv.textContent = text;
+            statusDiv.className = className;
+        }
+
+        function connect() {
+            setStatus('Подключение...', 'connecting');
+            ws = new WebSocket(`ws://${window.location.host}/ws`);
+
+            ws.onopen = function() {
+                setStatus('Подключено', 'connected');
+                reconnectAttempts = 0;
+                loadHistory();
+            };
+
+            ws.onmessage = function(event) {
+                let data;
+                try {
+                    data = JSON.parse(event.data);
+                } catch (e) {
+                    console.error('Invalid JSON from server:', event.data);
+                    return;
+                }
+
+                if (data.error) {
+                    console.error('Server error:', data.error);
+                    return;
+                }
+
+                if (data.username && data.text && data.created_at) {
+                    displayMessage(data.username, data.text, data.created_at);
+                }
+            };
+
+            ws.onclose = function() {
+                setStatus('Отключено. Переподключение...', 'disconnected');
+                if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
+                    reconnectAttempts++;
+                    setTimeout(connect, 3000);
+                } else {
+                    setStatus('Соединение потеряно. Обновите страницу.', 'disconnected');
+                }
+            };
+
+            ws.onerror = function(error) {
+                console.error('WebSocket error:', error);
+            };
+        }
+
+        function loadHistory() {
+            fetch('/chat-history')
+                .then(response => response.json())
+                .then(messages => {
+                    messagesDiv.innerHTML = '';
+                    messages.forEach(msg => {
+                        displayMessage(msg.username, msg.text, msg.created_at);
+                    });
+                })
+                .catch(error => console.error('History error:', error));
+        }
+
+        function displayMessage(username, text, timestamp) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message';
+            const time = new Date(timestamp).toLocaleTimeString();
+            messageDiv.innerHTML = `
+                <span class="username">${escapeHtml(username)}</span>
+                <span class="time">[${time}]</span>
+                <div>${escapeHtml(text)}</div>
+            `;
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function sendMessage() {
+            const username = usernameInput.value.trim();
+            const text = messageInput.value.trim();
+
+            if (!username) {
+                alert('Введите имя');
+                return;
+            }
+            if (!text) return;
+            if (ws.readyState !== WebSocket.OPEN) {
+                alert('Нет соединения с сервером');
+                return;
+            }
+
+            ws.send(JSON.stringify({ username, text }));
+            messageInput.value = '';
+        }
+
+        messageInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') sendMessage();
+        });
+
+        connect();
+    </script>
+</body>
+</html>
