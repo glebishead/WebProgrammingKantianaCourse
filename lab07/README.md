@@ -137,11 +137,14 @@ docker compose up --build
 > **Скриншот 3:** Вывод скрипта demo_n_plus_1.py — сравнение количества запросов.
 > 
 > ![N+1 оптимизация](./screenshots/03_n_plus_1_optimization.jpg)
+> **Скриншот 4:** Вывод скрипта analyze_queries.py — сравнение скорости запросов.
+> 
+> ![Анализ медленных запросов](./screenshots/04_query_analysis.jpg)
 
 ### 4. Миграции Alembic
-> **Скриншот 4:** Создание таблиц products, orders, order_items через Alembic.
+> **Скриншот 5:** Создание таблиц products, orders, order_items через Alembic.
 > 
-> ![Миграции](./screenshots/04_alembic_migrations.jpg)
+> ![Миграции](./screenshots/05_alembic_migrations.jpg)
 
 ## Выводы
 В ходе лабораторной работы:
