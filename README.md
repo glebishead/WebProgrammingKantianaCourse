@@ -9,7 +9,7 @@
 
 ## О курсе
 
-Курс посвящён разработке веб-приложений на Python с использованием FastAPI. В ходе выполнения 8 лабораторных работ изучены ключевые аспекты веб-разработки: от настройки окружения и создания первого HTTP-сервера до реализации чата в реальном времени с WebSocket.
+Курс посвящён разработке веб-приложений на Python с использованием FastAPI. В ходе выполнения 8 лабораторных работ изучены ключевые аспекты веб-разработки: от настройки окружения и создания первого HTTP-сервера до production-ready конфигурации Nginx с HTTPS и защитой от атак.
 
 ---
 
@@ -24,7 +24,7 @@ WebProgrammingKantianaCourse/
 ├── lab05/          # Тестирование API
 ├── lab06/          # Аутентификация и работа с базой данных
 ├── lab07/          # Транзакции, конкурентные изменения и индексы
-├── lab08/          # WebSocket и реальное время
+├── lab08/          # Nginx reverse proxy и безопасность
 └── README.md       # Этот файл
 ```
 
@@ -44,9 +44,11 @@ labXX/
 ├── static/                     # Статические файлы (HTML, CSS, JS, с lab08)
 ├── tests/                      # Тесты (с lab05)
 ├── screenshots/                # Скриншоты для отчёта
+├── scripts/                    # Демонстрационные скрипты (lab07, lab08)
+├── nginx/                      # Конфигурация Nginx и SSL (lab08)
+├── alembic/                    # Миграции базы данных (с lab06)
 ├── .env                        # Переменные окружения (не в Git)
 ├── .env.example                # Шаблон переменных окружения
-├── alembic/                    # Миграции базы данных (с lab06)
 ├── alembic.ini                 # Конфигурация Alembic
 ├── docker-compose.yml          # Docker Compose
 ├── Dockerfile                  # Docker образ
@@ -63,11 +65,12 @@ labXX/
 **Цель:** Настроить окружение разработки, создать простой HTTP-сервер на FastAPI, упаковать приложение в Docker.
 
 **Что реализовано:**
-- Установка Python, FastAPI, Uvicorn
-- Создание первого HTTP-сервера с endpoints: `/`, `/health`, `/greet/{name}`, `/info`
+- Установка Python, FastAPI, Uvicorn, виртуальное окружение
+- Первый HTTP-сервер с endpoints: `/`, `/health`, `/greet/{name}`, `/info`
 - Автоматическая документация через Swagger UI (`/docs`)
 - Dockerfile для сборки образа
 - docker-compose.yml для оркестрации
+- Тестирование endpoints через curl
 
 **Технологии:** Python 3.11, FastAPI, Uvicorn, Docker, Docker Compose
 
@@ -88,6 +91,7 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 - Валидация данных через Pydantic
 - Корректные HTTP статус-коды (200, 201, 204, 400, 404, 422)
 - In-memory хранилище (имитация базы данных)
+- OpenAPI спецификация через Swagger UI
 
 **API Endpoints:**
 - `GET /users` — список всех пользователей
@@ -114,8 +118,8 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 - Двухуровневая валидация: формат полей + бизнес-правила
 - `field_validator` для проверки формата (email, длина строк, диапазоны чисел)
 - `model_validator` для бизнес-правил (минимальная сумма заказа, лимит количества)
-- Глобальные обработчики исключений
-- Логирование ошибок через стандартный модуль `logging`
+- Глобальные обработчики исключений для единообразных JSON-ответов
+- Логирование всех ошибок через стандартный модуль `logging`
 
 **Примеры бизнес-правил:**
 - Нельзя заказать более 100 единиц товара за раз
@@ -189,7 +193,7 @@ pytest --cov=app --cov-report=term-missing
 
 ### Лабораторная работа №6: Аутентификация и работа с базой данных
 
-**Цель:** Реализовать систему аутентификации с JWT и хешированием паролей, настроить миграции базы данных.
+**Цель:** Реализовать систему аутентификации с JWT и хешированием паролей, настроить миграции базы данных и профили пользователей.
 
 **Что реализовано:**
 - Хеширование паролей через bcrypt (passlib)
@@ -197,7 +201,8 @@ pytest --cov=app --cov-report=term-missing
 - Миграции базы данных через Alembic
 - Endpoints `/auth/register` и `/auth/login`
 - Передача пароля через form-data (OAuth2PasswordRequestForm) — безопасность
-- Поле `hashed_password` в модели User
+- Расширенный профиль пользователя: phone, bio, avatar_url
+- Защищённые endpoints `/users/me` (GET и PUT) для работы с собственным профилем
 
 **Технологии:** passlib, bcrypt, python-jose, Alembic, OAuth2
 
@@ -212,23 +217,26 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 ### Лабораторная работа №7: Транзакции, конкурентные изменения и индексы
 
-**Цель:** Реализовать систему управления заказами с транзакционной целостностью и защитой от конкурентных изменений.
+**Цель:** Реализовать систему управления заказами с транзакционной целостностью, защитой от конкурентных изменений и оптимизацией запросов.
 
 **Что реализовано:**
 - Модели Product, Order, OrderItem
 - Транзакционная защита от race condition через `SELECT FOR UPDATE`
 - Оптимизация N+1 запросов через `joinedload`
-- Индексы для ускорения поиска (`ix_products_name`)
+- Индексы для ускорения поиска (`ix_products_name`, `ix_orders_user_email`)
+- SQLite WAL-режим и busy_timeout для блокировок
 - Демонстрация конкурентности (скрипт `demo_concurrency.py`)
 - Демонстрация оптимизации N+1 (скрипт `demo_n_plus_1.py`)
-- SQLite WAL-режим и busy_timeout для блокировок
+- Анализ медленных запросов через `EXPLAIN QUERY PLAN` (скрипт `analyze_queries.py`)
+- Логирование SQL-запросов (`echo=True`)
 
 **Ключевые концепции:**
 - Атомарность транзакций (commit/rollback)
 - Изоляция через блокировки строк
-- Оптимизация запросов через JOIN
+- Оптимизация запросов через JOIN и индексы
+- Анализ планов выполнения запросов
 
-**Технологии:** SQLAlchemy (транзакции, блокировки, joinedload), Alembic
+**Технологии:** SQLAlchemy (транзакции, блокировки, joinedload), Alembic, SQLite
 
 **Запуск:**
 ```cmd
@@ -241,34 +249,39 @@ python scripts/demo_concurrency.py
 
 # Демонстрация оптимизации N+1
 python scripts/demo_n_plus_1.py
+
+# Анализ медленных запросов
+python scripts/analyze_queries.py
 ```
 
 ---
 
-### Лабораторная работа №8: WebSocket и реальное время
+### Лабораторная работа №8: Nginx reverse proxy и безопасность
 
-**Цель:** Реализовать чат в реальном времени с использованием WebSocket-протокола.
+**Цель:** Настроить Nginx в качестве reverse proxy, обеспечить HTTPS-соединение, раздать статические файлы, защитить приложение от SQL-инъекций и настроить CORS и Authorization.
 
 **Что реализовано:**
-- WebSocket endpoint для двусторонней связи (`/ws`)
-- ConnectionManager для управления подключениями и broadcast
-- Хранение истории сообщений в базе данных
-- Мгновенная доставка сообщений всем клиентам
-- Endpoint `/chat-history` для загрузки истории
-- Защита от XSS (экранирование HTML)
-- Автопереподключение при обрыве связи (до 5 попыток)
-- HTML-страница чата на Vanilla JavaScript
+- Nginx reverse proxy с upstream на FastAPI
+- HTTPS с self-signed SSL-сертификатами (TLSv1.2/1.3)
+- Автоматический редирект HTTP → HTTPS (301)
+- Раздача статических файлов через Nginx (try_files)
+- Защита от SQL-инъекций через параметризацию SQLAlchemy
+- Authorization: защищённые endpoints `/protected/*` с JWT-токенами
+- CORS заголовки на уровне Nginx и FastAPI middleware
+- Заголовки безопасности: X-Frame-Options, X-Content-Type-Options, X-XSS-Protection, Referrer-Policy
+- Скрипт демонстрации защиты от SQL-инъекций (`test_security.py`)
+- Скрипт генерации SSL-сертификатов (`generate_certs.py`)
 
-**Технологии:** WebSocket, FastAPI WebSocket, JavaScript, HTML, CSS
+**Технологии:** Nginx, SSL/TLS, Docker Compose, JWT, CORS
 
 **Запуск:**
 ```cmd
 cd lab08
-alembic upgrade head
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+python scripts/generate_certs.py
+docker compose up --build
 ```
 
-Открыть чат: http://localhost:8000/chat
+Открыть: https://localhost (принять предупреждение о self-signed сертификате)
 
 ---
 
@@ -300,8 +313,6 @@ pip install -r requirements.txt
 ```cmd
 copy .env.example .env
 ```
-
-Отредактируйте `.env` при необходимости (например, включите `DEBUG=True`).
 
 ### Docker
 
@@ -336,7 +347,7 @@ alembic revision --autogenerate -m "описание изменений"
 
 1. **Настройка окружения** — Python, FastAPI, Uvicorn, Docker, виртуальные окружения.
 
-2. **REST API** — проектирование endpoints, HTTP-методы, статус-коды, CRUD-операции.
+2. **REST API** — проектирование endpoints, HTTP-методы, статус-коды, CRUD-операции, OpenAPI.
 
 3. **Валидация данных** — Pydantic, field_validator, model_validator, обработка ошибок, логирование.
 
@@ -344,17 +355,19 @@ alembic revision --autogenerate -m "описание изменений"
 
 5. **Тестирование** — unit-тесты с моками, integration-тесты, тесты валидации, покрытие кода (94%).
 
-6. **Безопасность** — хеширование паролей (bcrypt), JWT-аутентификация, защита от XSS, безопасная передача данных (form-data).
+6. **Безопасность** — хеширование паролей (bcrypt), JWT-аутентификация, защита от SQL-инъекций, CORS, заголовки безопасности.
 
 7. **Базы данных** — SQLAlchemy ORM, миграции (Alembic), транзакции, блокировки (`SELECT FOR UPDATE`), оптимизация запросов (`joinedload`), индексы.
 
 8. **Конкурентность** — защита от race condition, атомарные операции, изоляция транзакций.
 
-9. **Real-time коммуникация** — WebSocket протокол, двусторонняя связь, broadcast сообщений, управление подключениями.
+9. **Производительность** — анализ медленных запросов через `EXPLAIN QUERY PLAN`, оптимизация N+1, логирование SQL.
 
-10. **Контейнеризация** — Docker, Docker Compose, изоляция окружения.
+10. **Production-ready конфигурация** — Nginx reverse proxy, HTTPS, раздача статики, SSL-сертификаты.
 
-11. **Best practices** — конфигурация через переменные окружения, `.gitignore`, разделение кода и данных, документация.
+11. **Контейнеризация** — Docker, Docker Compose, изоляция окружения.
+
+12. **Best practices** — конфигурация через переменные окружения, `.gitignore`, разделение кода и данных, документация.
 
 ---
 
@@ -366,8 +379,9 @@ alembic revision --autogenerate -m "описание изменений"
 - **Миграции:** Alembic 1.13.1
 - **Валидация:** Pydantic, pydantic-settings
 - **Тестирование:** pytest, httpx, pytest-cov, pytest-mock
-- **Безопасность:** passlib, bcrypt, python-jose
+- **Безопасность:** passlib, bcrypt, python-jose, JWT
 - **База данных:** SQLite
+- **Proxy:** Nginx 1.31.10
 - **Контейнеризация:** Docker, Docker Compose
 - **Фронтенд:** HTML, CSS, JavaScript (Vanilla)
-- **Протоколы:** HTTP/REST, WebSocket
+- **Протоколы:** HTTP/REST, HTTPS/TLS
