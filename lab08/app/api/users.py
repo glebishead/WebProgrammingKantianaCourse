@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from typing import List
@@ -19,7 +19,7 @@ def get_user_service(db: Session = Depends(get_db)) -> UserService:
     return UserService(repository=UserRepository())
 
 
-# ===== ЗАЩИЩЁННЫЕ ЭНДПОИНТЫ (должны быть ВЫШЕ) =====
+# ===== КОНКРЕТНЫЕ ПУТИ (должны быть ВЫШЕ параметризованных) =====
 
 @router.get("/me", response_model=UserResponse)
 def get_current_user_profile(
@@ -67,7 +67,20 @@ def update_current_user_profile(
     return UserResponse.model_validate(db_user)
 
 
-# ===== ПУБЛИЧНЫЕ ЭНДПОИНТЫ (ниже, чтобы не перехватывали /me) =====
+@router.get("/search", response_model=List[UserResponse])
+def search_users(
+    email: str = Query(..., description="Поиск по email"),
+    db: Session = Depends(get_db)
+):
+    """
+    Поиск пользователей по email.
+    Демонстрация защиты от SQL-инъекций через SQLAlchemy.
+    """
+    users = db.query(User).filter(User.email == email).all()
+    return [UserResponse.model_validate(u) for u in users]
+
+
+# ===== ПАРАМЕТРИЗОВАННЫЕ ПУТИ (ниже, чтобы не перехватывали конкретные) =====
 
 @router.post("/", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def create_user(user_in: UserCreate, service: UserService = Depends(get_user_service), db: Session = Depends(get_db)):

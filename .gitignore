@@ -6,6 +6,7 @@ test.db
 # Секреты
 .env
 !.env.example
+nginx/ssl/
 
 # Python
 __pycache__/

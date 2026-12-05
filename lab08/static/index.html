@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ЛР8 - Nginx и безопасность</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 { color: #333; }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .success { background: #c8e6c9; color: #2e7d32; }
+        .error { background: #ffcdd2; color: #c62828; }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            background: #1976d2;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover { background: #1565c0; }
+        pre {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Лабораторная работа №8: Nginx и безопасность</h1>
+        
+        <h2>1. Проверка подключения через Nginx</h2>
+        <button onclick="testHealth()">Тест Health Check</button>
+        <div id="health-result"></div>
+
+        <h2>2. Тест CORS</h2>
+        <button onclick="testCORS()">Тест CORS запрос</button>
+        <div id="cors-result"></div>
+
+        <h2>3. Защищённые endpoints</h2>
+        <button onclick="testProtected()">Тест /protected/profile</button>
+        <div id="protected-result"></div>
+
+        <h2>4. Информация</h2>
+        <p><strong>HTTPS:</strong> <span id="protocol"></span></p>
+        <p><strong>Server:</strong> Nginx reverse proxy → FastAPI</p>
+        <p><strong>Статика:</strong> Раздаётся через Nginx</p>
+    </div>
+
+    <script>
+        const API_BASE = window.location.origin;
+
+        function displayResult(elementId, data, isError = false) {
+            const div = document.getElementById(elementId);
+            div.className = 'status ' + (isError ? 'error' : 'success');
+            div.innerHTML = '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
+        }
+
+        async function testHealth() {
+            try {
+                const response = await fetch(`${API_BASE}/health`);
+                const data = await response.json();
+                displayResult('health-result', data);
+            } catch (error) {
+                displayResult('health-result', { error: error.message }, true);
+            }
+        }
+
+        async function testCORS() {
+            try {
+                const response = await fetch(`${API_BASE}/`, {
+                    method: 'GET',
+                    headers: {
+                        'Origin': 'http://localhost:8080'
+                    }
+                });
+                const corsHeader = response.headers.get('access-control-allow-origin');
+                displayResult('cors-result', {
+                    status: response.status,
+                    cors_header: corsHeader || 'Not set',
+                    message: 'CORS работает'
+                });
+            } catch (error) {
+                displayResult('cors-result', { error: error.message }, true);
+            }
+        }
+
+        async function testProtected() {
+            try {
+                const response = await fetch(`${API_BASE}/protected/profile`);
+                if (response.status === 401) {
+                    displayResult('protected-result', {
+                        status: 401,
+                        message: 'Требуется авторизация (это нормально!)'
+                    });
+                } else {
+                    const data = await response.json();
+                    displayResult('protected-result', data);
+                }
+            } catch (error) {
+                displayResult('protected-result', { error: error.message }, true);
+            }
+        }
+
+        // Показываем протокол
+        document.getElementById('protocol').textContent = 
+            window.location.protocol === 'https:' ? 'HTTPS ✓' : 'HTTP ✗';
+    </script>
+</body>
+</html>
