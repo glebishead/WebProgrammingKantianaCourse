@@ -1,3 +1,12 @@
+# Базы данных
+*.db
+app.db
+test.db
+
+# Секреты
+.env
+!.env.example
+
 # Python
 __pycache__/
 *.py[cod]
@@ -9,22 +18,9 @@ __pycache__/
 venv/
 env/
 
-# Базы данных
-*.db
-test.db
-app.db
-
-# Alembic
-alembic/versions/*.pyc
-
 # IDE
 .vscode/
 .idea/
 
-# OS
-.DS_Store
-Thumbs.db
-
-# Environment
-.env
-!.env.example
+# Alembic кэш
+alembic/versions/*.pyc
