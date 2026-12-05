@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from typing import List
 
@@ -6,21 +7,67 @@ from app.db.database import get_db
 from app.repositories.user_repository import UserRepository
 from app.services.user_service import UserService
 from app.schemas.user import UserCreate, UserUpdate, UserResponse
+from app.models.user import User
+from app.core.security import decode_access_token
 
-# Создаем роутер с префиксом и тегом для Swagger
 router = APIRouter(prefix="/users", tags=["Users"])
 
+security = HTTPBearer()
 
-# === Dependency Injection ===
+
 def get_user_service(db: Session = Depends(get_db)) -> UserService:
-    """
-    Фабрика зависимости для UserService.
-    Автоматически создает Repository и внедряет его в Service.
-    """
     return UserService(repository=UserRepository())
 
 
-# === HTTP Endpoints (Handlers) ===
+# ===== ЗАЩИЩЁННЫЕ ЭНДПОИНТЫ (должны быть ВЫШЕ) =====
+
+@router.get("/me", response_model=UserResponse)
+def get_current_user_profile(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db)
+):
+    """Получить профиль текущего пользователя (требует JWT токен)"""
+    payload = decode_access_token(credentials.credentials)
+    if not payload:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Невалидный токен")
+
+    user_email = payload.get("sub")
+    if not user_email:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Невалидный токен")
+
+    db_user = db.query(User).filter(User.email == user_email).first()
+    if not db_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Пользователь не найден")
+
+    return UserResponse.model_validate(db_user)
+
+
+@router.put("/me", response_model=UserResponse)
+def update_current_user_profile(
+    user_in: UserUpdate,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db)
+):
+    """Обновить профиль текущего пользователя (требует JWT токен)"""
+    payload = decode_access_token(credentials.credentials)
+    if not payload:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Невалидный токен")
+
+    user_email = payload.get("sub")
+    db_user = db.query(User).filter(User.email == user_email).first()
+    if not db_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Пользователь не найден")
+
+    update_data = user_in.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(db_user, field, value)
+
+    db.commit()
+    db.refresh(db_user)
+    return UserResponse.model_validate(db_user)
+
+
+# ===== ПУБЛИЧНЫЕ ЭНДПОИНТЫ (ниже, чтобы не перехватывали /me) =====
 
 @router.post("/", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def create_user(user_in: UserCreate, service: UserService = Depends(get_user_service), db: Session = Depends(get_db)):
@@ -30,12 +77,12 @@ def create_user(user_in: UserCreate, service: UserService = Depends(get_user_ser
 
 @router.get("/", response_model=List[UserResponse])
 def get_users(
-    skip: int = 0, 
-    limit: int = 100, 
-    service: UserService = Depends(get_user_service), 
+    skip: int = 0,
+    limit: int = 100,
+    service: UserService = Depends(get_user_service),
     db: Session = Depends(get_db)
 ):
-    """Получить список всех пользователей с пагинацией"""
+    """Получить список всех пользователей"""
     return service.get_all_users(db=db, skip=skip, limit=limit)
 
 
@@ -47,9 +94,9 @@ def get_user(user_id: int, service: UserService = Depends(get_user_service), db:
 
 @router.put("/{user_id}", response_model=UserResponse)
 def update_user(
-    user_id: int, 
-    user_in: UserUpdate, 
-    service: UserService = Depends(get_user_service), 
+    user_id: int,
+    user_in: UserUpdate,
+    service: UserService = Depends(get_user_service),
     db: Session = Depends(get_db)
 ):
     """Обновить данные пользователя"""
@@ -60,4 +107,3 @@ def update_user(
 def delete_user(user_id: int, service: UserService = Depends(get_user_service), db: Session = Depends(get_db)):
     """Удалить пользователя"""
     service.delete_user(db=db, user_id=user_id)
-    # При статусе 204 FastAPI автоматически вернет пустое тело ответа
