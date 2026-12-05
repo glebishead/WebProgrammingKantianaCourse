@@ -126,22 +126,22 @@ docker compose up --build
 ### 1. Swagger UI с endpoints
 > **Скриншот 1:** Группы Products и Orders со всеми методами.
 > 
-> ![Swagger UI](./screenshots/01_swagger_ui.png)
+> ![Swagger UI](./screenshots/01_swagger_ui.jpg)
 
 ### 2. Демонстрация транзакционной защиты
 > **Скриншот 2:** Вывод скрипта demo_concurrency.py — один покупатель получил товар, второй отказ.
 > 
-> ![Конкурентность](./screenshots/02_concurrency_demo.png)
+> ![Конкурентность](./screenshots/02_concurrency_demo.jpg)
 
 ### 3. Оптимизация N+1
 > **Скриншот 3:** Вывод скрипта demo_n_plus_1.py — сравнение количества запросов.
 > 
-> ![N+1 оптимизация](./screenshots/03_n_plus_1_optimization.png)
+> ![N+1 оптимизация](./screenshots/03_n_plus_1_optimization.jpg)
 
 ### 4. Миграции Alembic
 > **Скриншот 4:** Создание таблиц products, orders, order_items через Alembic.
 > 
-> ![Миграции](./screenshots/04_alembic_migrations.png)
+> ![Миграции](./screenshots/04_alembic_migrations.jpg)
 
 ## Выводы
 В ходе лабораторной работы:
